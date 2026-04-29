@@ -1,0 +1,236 @@
+DOKUMENTASI BIRD FARM MIS API
+--------------------------------
+
+Dokumen ini berisi detail response status dan output dari Endpoint API untuk mempermudah Frontend Developer (Mobile App) dalam membaca respons server.
+
+===============================================
+1. FORMAT STANDAR RESPONS (GLOBAL)
+===============================================
+Semua API selalu mengembalikan format JSON standar dengan struktur berikut:
+
+* JIKA BERHASIL (HTTP Status 200 OK):
+{
+  "success": true,
+  "message": "Deskripsi sukses (contoh: Login berhasil / Data ditemukan)",
+  "data": { ... } // Berisi objek atau array data (Opsional)
+}
+
+* JIKA DATA ADA PAGINASI (HTTP Status 200 OK):
+{
+  "success": true,
+  "message": "OK",
+  "data": [ ... ], // Array daftar item
+  "meta": {
+    "page": 1,
+    "total": 50,
+    "per_page": 15,
+    "last_page": 4
+  }
+}
+
+* JIKA GAGAL / ERROR (HTTP Status 400/401/403/404/422/500):
+{
+  "success": false,
+  "message": "Pesan error spesifik (contoh: Email atau password salah / Data tidak ditemukan)"
+}
+
+===============================================
+2. DETAIL ENDPOINT & EXPECTED OUTPUT
+===============================================
+
+-----------------------------------------------
+[ AUTHENTICATION ]
+-----------------------------------------------
+
+A. LOGIN
+- Method: POST /api/auth/login
+- Body JSON: { "email": "...", "password": "..." }
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "Login berhasil.",
+  "data": {
+    "user": {
+      "id": 1,
+      "name": "Budi Karyawan",
+      "email": "karyawan1@birdfarm.com",
+      "role": "karyawan"
+    },
+    "token": "1|abc123def456ghi789..." // SIMPAN TOKEN INI UNTUK API SELANJUTNYA
+  }
+}
+- Output Gagal (401 Unauthorized):
+{
+  "success": false,
+  "message": "Email atau password salah."
+}
+
+B. PROFILE
+- Method: GET /api/auth/profile
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "id": 1,
+    "name": "Budi Karyawan",
+    "email": "karyawan1@birdfarm.com",
+    "role": "karyawan"
+  }
+}
+
+C. UPDATE FCM TOKEN (Untuk Push Notification)
+- Method: PUT /api/profile/fcm-token
+- Headers: Authorization: Bearer {token}
+- Body JSON: { "fcm_token": "token_dari_firebase_client" }
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "FCM token diperbarui."
+}
+
+D. LOGOUT
+- Method: POST /api/auth/logout
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "Logout berhasil."
+}
+
+-----------------------------------------------
+[ TASKS (TUGAS) ]
+-----------------------------------------------
+
+A. GET LIST TUGAS (Papan Tugas Bersama / History)
+- Method: GET /api/tasks?status=pending&date=2026-04-29
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "OK",
+  "data": [
+    {
+      "id": 1,
+      "title": "Pemberian Pakan Pagi",
+      "type": "pakan",
+      "status": "pending", // pending | selesai | terlambat
+      "scheduled_datetime": "2026-04-29 08:00:00",
+      "cage": {
+        "id": 1,
+        "name": "Kandang A1"
+      },
+      "completed_by": null, // Jika selesai, berisi nama user: "Budi Karyawan"
+      "completed_at": null  // Jika selesai, berisi waktu: "2026-04-29 08:15:00"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "total": 1,
+    "per_page": 15,
+    "last_page": 1
+  }
+}
+
+B. MARK TASK AS DONE (Menyelesaikan Tugas)
+- Method: PATCH /api/tasks/{task_id}/done
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "Task berhasil ditandai selesai.",
+  "data": {
+      "id": 1,
+      "title": "Pemberian Pakan Pagi",
+      "status": "selesai",
+      // ...
+  }
+}
+- Output Gagal (Misal tugas sudah dikerjakan orang lain, 422 Unprocessable):
+{
+  "success": false,
+  "message": "Task sudah diselesaikan."
+}
+
+-----------------------------------------------
+[ HEALTH REPORTS (LAPORAN KESEHATAN) ]
+-----------------------------------------------
+
+A. GET LAPORAN KESEHATAN
+- Method: GET /api/health-reports
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "OK",
+  "data": [
+    {
+      "id": 1,
+      "cage_name": "Kandang A1",
+      "bird_code": "BRD-001",
+      "condition": "sakit", // sakit | cedera | mati
+      "notes": "Lemas",
+      "status": "pending", // pending | proses | selesai
+      "reported_by": "Budi Karyawan",
+      "created_at": "2026-04-29 10:00:00"
+    }
+  ]
+}
+
+B. SUBMIT LAPORAN KESEHATAN
+- Method: POST /api/health-reports
+- Headers: Authorization: Bearer {token}
+- Body JSON: 
+{
+  "cage_id": 1,
+  "bird_id": 1,
+  "condition": "sakit",
+  "notes": "Burung lemas"
+}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "Laporan kesehatan berhasil dikirim.",
+  "data": { ... }
+}
+
+-----------------------------------------------
+[ NOTIFICATIONS ]
+-----------------------------------------------
+
+A. GET NOTIFICATIONS
+- Method: GET /api/notifications
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "OK",
+  "data": [
+    {
+      "id": "abc-123",
+      "title": "Waktunya Memberi Pakan!",
+      "message": "Jadwal pakan untuk Kandang A1 sudah tiba.",
+      "read_at": null, // Jika belum dibaca
+      "created_at": "2026-04-29 08:00:00"
+    }
+  ]
+}
+
+B. MARK READ NOTIFICATION
+- Method: PATCH /api/notifications/{notification_id}/read
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "Notifikasi ditandai dibaca."
+}
+
+C. MARK ALL READ
+- Method: PATCH /api/notifications/read-all
+- Headers: Authorization: Bearer {token}
+- Output Sukses (200 OK):
+{
+  "success": true,
+  "message": "Semua notifikasi ditandai dibaca."
+}
